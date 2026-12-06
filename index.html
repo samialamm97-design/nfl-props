@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFL Props Board: lines, projections and defense matchups</title>
+<meta name="description" content="Every NFL player prop line with best prices, a projection, and how the opposing defense does against that stat. Updated weekly.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>NFL Props Board</h1>
+    <p class="lede" id="lede">Loading this week's lines…</p>
+    <p class="stamp" id="stamp"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="top-edges">
+    <h2>Biggest edges this week</h2>
+    <p class="sub">Yardage and catch lines where the projection beats the best price by the most. Big edges deserve a second look: the model doesn't know about role changes or late injury news.</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="card" id="board">
+    <h2>Lines vs projections</h2>
+    <p class="sub">Best over and under prices across books, the projection, and what the opponent's defense allows in that stat. <b>Def rank</b>: 1 = allows the most (easy matchup), 32 = allows the least. <b>Edge</b> = projected chance × best price − 1, on the better side. Tap a column to sort.</p>
+    <div class="filters">
+      <label>Game<select id="f-game"><option value="">All games</option></select></label>
+      <label>Market
+        <select id="f-market">
+          <option value="noTD">All but anytime TD</option>
+          <option value="">All markets</option>
+          <option>Passing yds</option>
+          <option>Rushing yds</option>
+          <option>Receiving yds</option>
+          <option>Receptions</option>
+          <option>Anytime TD</option>
+        </select>
+      </label>
+      <label>Position
+        <select id="f-pos"><option value="">All</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option></select>
+      </label>
+      <label>Best side
+        <select id="f-side"><option value="">Any</option><option>Over</option><option>Under</option><option value="Yes">Yes (TD)</option></select>
+      </label>
+      <label>Matchup
+        <select id="f-match"><option value="">Any</option><option value="easy">Easy (rank 1–8)</option><option value="hard">Tough (rank 25–32)</option></select>
+      </label>
+      <label>Min edge %<input id="f-edge" type="number" step="1" placeholder="e.g. 5" inputmode="numeric"></label>
+      <label>Player<input id="f-player" type="search" placeholder="Search name"></label>
+    </div>
+    <div class="legend">
+      <span><i class="sw easy"></i>Def rank 1–8: allows a lot (good for overs)</span>
+      <span><i class="sw hard"></i>Def rank 25–32: allows little (good for unders)</span>
+    </div>
+    <p class="count" id="count"></p>
+    <div class="table-wrap">
+      <table id="board-table">
+        <thead><tr>
+          <th data-k="player">Player</th>
+          <th data-k="pos">Pos</th>
+          <th data-k="matchup">Matchup</th>
+          <th data-k="kickoff" class="opt">Kickoff</th>
+          <th data-k="market">Market</th>
+          <th data-k="line" class="num">Line</th>
+          <th data-k="projection" class="num">Proj</th>
+          <th data-k="proj_vs_line" class="num opt">Proj − line</th>
+          <th data-k="last4_avg" class="num opt">Last 4</th>
+          <th data-k="season_avg" class="num opt">Season</th>
+          <th data-k="over_price" class="num">Over / Yes</th>
+          <th data-k="over_book" class="opt">Book</th>
+          <th data-k="under_price" class="num">Under</th>
+          <th data-k="under_book" class="opt">Book</th>
+          <th data-k="over_pct_blend" class="num opt">Over %</th>
+          <th data-k="best_side">Best side</th>
+          <th data-k="best_edge_pct" class="num" aria-sort="descending">Edge %</th>
+          <th data-k="defense_stat" class="opt">Opp defense stat</th>
+          <th data-k="defense_allowed_pg" class="num opt">Allows / g</th>
+          <th data-k="defense_league_avg" class="num opt">League avg</th>
+          <th data-k="defense_vs_league_pct" class="num opt">vs league %</th>
+          <th data-k="defense_rank" class="num">Def rank</th>
+          <th data-k="notes" class="opt">Notes</th>
+        </tr></thead>
+        <tbody id="board-body"></tbody>
+      </table>
+    </div>
+    <button class="more" id="more" hidden>Show more</button>
+  </section>
+
+  <section class="card" id="defense">
+    <h2>Defense vs what they're guarding</h2>
+    <p class="sub">Per-game numbers each defense allows this season, ranked. Rank 1 allows the most. Receiving splits go by the position of the player who caught the ball.</p>
+    <div class="filters">
+      <label>Stat
+        <select id="f-dstat">
+          <option>Rec yds to WRs</option><option>Rec yds to TEs</option><option>Rec yds to RBs</option>
+          <option>Catches to WRs</option><option>Catches to TEs</option><option>Catches to RBs</option>
+          <option>Pass yds</option><option>Completions</option><option>Rush yds</option><option>TDs</option>
+        </select>
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table id="def-table">
+        <thead><tr>
+          <th class="num">Rank</th><th>Defense</th><th class="num">Allows / g</th><th class="num">League avg</th><th class="num">vs league %</th><th>Allowed vs most</th>
+        </tr></thead>
+        <tbody id="def-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="card method" id="method">
+    <summary>How the projection works</summary>
+    <p>Projection = 60% season average + 40% last-4 average, scaled by how much the opponent allows in that stat versus the league (by position group for receiving), then by the game total and spread. The over chance blends the model's chance 50/50 with the market's no-vig chance. Anytime-TD edges run hot because the model overrates long shots, so treat those as a ranking, not a price. Odds via The Odds API; stats via ESPN. Lines are a snapshot from the time shown at the top and move after that.</p>
+  </details>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>For information and entertainment only. Not betting advice.</b> No picks here are guaranteed, and past results don't predict future ones. You must be 21+ (or the legal age where you live) to bet, and only where it's legal.</p>
+    <p>Gambling problem? Call or text <b>1-800-GAMBLER</b> (1-800-426-2537) or visit <a href="https://www.ncpgambling.org/" rel="noopener">ncpgambling.org</a>.</p>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
