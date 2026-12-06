@@ -10,50 +10,42 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <h1>NFL Props Board</h1>
-    <p class="lede" id="lede">Loading this week's lines…</p>
+    <h1 id="title">NFL Props Board</h1>
+    <p class="lede" id="lede">Loading lines…</p>
     <p class="stamp" id="stamp"></p>
   </div>
 </header>
 
 <main class="wrap">
   <section class="card" id="top-edges">
-    <h2>Biggest edges this week</h2>
-    <p class="sub">Yardage and catch lines where the projection beats the best price by the most. Big edges deserve a second look: the model doesn't know about role changes or late injury news.</p>
+    <h2 id="top-h">Biggest edges</h2>
+    <p class="sub"><span id="top-sub">Lines</span> where the projection beats the best price by the most. Big edges deserve a second look: the model doesn't know about role changes or late injury news.</p>
     <div class="tiles" id="tiles"></div>
   </section>
 
   <section class="card" id="board">
     <h2>Lines vs projections</h2>
-    <p class="sub">Best over and under prices across books, the projection, and what the opponent's defense allows in that stat. <b>Def rank</b>: 1 = allows the most (easy matchup), 32 = allows the least. <b>Edge</b> = projected chance × best price − 1, on the better side. Tap a column to sort.</p>
+    <p class="sub">Best over and under prices across books, the projection, and what the opponent's defense allows in that stat. <b>Def rank</b>: 1 = allows the most (easy matchup), <span class="nteams">32</span> = allows the least. <b>Edge</b> = projected chance × best price − 1, on the better side. Tap a column to sort.</p>
     <div class="filters">
       <label>Game<select id="f-game"><option value="">All games</option></select></label>
       <label>Market
-        <select id="f-market">
-          <option value="noTD">All but anytime TD</option>
-          <option value="">All markets</option>
-          <option>Passing yds</option>
-          <option>Rushing yds</option>
-          <option>Receiving yds</option>
-          <option>Receptions</option>
-          <option>Anytime TD</option>
-        </select>
+        <select id="f-market"></select>
       </label>
       <label>Position
-        <select id="f-pos"><option value="">All</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option></select>
+        <select id="f-pos"></select>
       </label>
       <label>Best side
-        <select id="f-side"><option value="">Any</option><option>Over</option><option>Under</option><option value="Yes">Yes (TD)</option></select>
+        <select id="f-side"></select>
       </label>
       <label>Matchup
-        <select id="f-match"><option value="">Any</option><option value="easy">Easy (rank 1–8)</option><option value="hard">Tough (rank 25–32)</option></select>
+        <select id="f-match"></select>
       </label>
       <label>Min edge %<input id="f-edge" type="number" step="1" placeholder="e.g. 5" inputmode="numeric"></label>
       <label>Player<input id="f-player" type="search" placeholder="Search name"></label>
     </div>
     <div class="legend">
       <span><i class="sw easy"></i>Def rank 1–8: allows a lot (good for overs)</span>
-      <span><i class="sw hard"></i>Def rank 25–32: allows little (good for unders)</span>
+      <span><i class="sw hard"></i>Def rank <span class="hardrange">25–32</span>: allows little (good for unders)</span>
     </div>
     <p class="count" id="count"></p>
     <div class="table-wrap">
@@ -62,14 +54,14 @@
           <th data-k="player">Player</th>
           <th data-k="pos">Pos</th>
           <th data-k="matchup">Matchup</th>
-          <th data-k="kickoff" class="opt">Kickoff</th>
+          <th data-k="kickoff" class="opt" id="h-kick">Kickoff</th>
           <th data-k="market">Market</th>
           <th data-k="line" class="num">Line</th>
           <th data-k="projection" class="num">Proj</th>
           <th data-k="proj_vs_line" class="num opt">Proj − line</th>
-          <th data-k="last4_avg" class="num opt">Last 4</th>
+          <th data-k="recent_avg" class="num opt" id="h-recent">Last 4</th>
           <th data-k="season_avg" class="num opt">Season</th>
-          <th data-k="over_price" class="num">Over / Yes</th>
+          <th data-k="over_price" class="num" id="h-over">Over / Yes</th>
           <th data-k="over_book" class="opt">Book</th>
           <th data-k="under_price" class="num">Under</th>
           <th data-k="under_book" class="opt">Book</th>
@@ -91,14 +83,10 @@
 
   <section class="card" id="defense">
     <h2>Defense vs what they're guarding</h2>
-    <p class="sub">Per-game numbers each defense allows this season, ranked. Rank 1 allows the most. Receiving splits go by the position of the player who caught the ball.</p>
+    <p class="sub" id="def-sub"></p>
     <div class="filters">
       <label>Stat
-        <select id="f-dstat">
-          <option>Rec yds to WRs</option><option>Rec yds to TEs</option><option>Rec yds to RBs</option>
-          <option>Catches to WRs</option><option>Catches to TEs</option><option>Catches to RBs</option>
-          <option>Pass yds</option><option>Completions</option><option>Rush yds</option><option>TDs</option>
-        </select>
+        <select id="f-dstat"></select>
       </label>
     </div>
     <div class="table-wrap">
@@ -113,7 +101,7 @@
 
   <details class="card method" id="method">
     <summary>How the projection works</summary>
-    <p>Projection = 60% season average + 40% last-4 average, scaled by how much the opponent allows in that stat versus the league (by position group for receiving), then by the game total and spread. The over chance blends the model's chance 50/50 with the market's no-vig chance. Anytime-TD edges run hot because the model overrates long shots, so treat those as a ranking, not a price. Odds via The Odds API; stats via ESPN. Lines are a snapshot from the time shown at the top and move after that.</p>
+    <p id="method-text"></p>
   </details>
 </main>
 

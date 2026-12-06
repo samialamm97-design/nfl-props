@@ -1,13 +1,38 @@
-// NFL Props Board: reads data/board.json, data/defense.json and data/meta.json (written by build_site.py).
+// Props Board: reads data/<sport>/board.json, defense.json and meta.json (written by build_site.py).
+// #nfl and #nba switch sports.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { game: '', market: 'noTD', pos: '', side: '', match: '', edge: null, player: '',
-                  sort: 'best_edge_pct', dir: -1, dstat: 'Rec yds to WRs', limit: 200 };
-  let rows = [], defense = [];
+  const SPORTS = {
+    nfl: {
+      name: 'NFL', teams: 32, recent: 'Last 4', kick: 'Kickoff', over: 'Over / Yes', when: 'this week',
+      markets: ['Passing yds', 'Pass attempts', 'Pass completions', 'Passing TDs', 'Interceptions thrown', 'Longest completion',
+                'Pass + rush yds', 'Pass + rush + rec yds', 'Pass + rush + rec TDs', 'Rushing yds', 'Rush attempts', 'Longest rush',
+                'Rushing TDs', 'Rush + rec yds', 'Rush + rec TDs', 'Receiving yds', 'Receptions', 'Longest reception', 'Receiving TDs',
+                'Touchdowns', 'Anytime TD', 'Field goals', 'Kicking points', 'Extra points', 'Sacks', 'Solo tackles',
+                'Tackles + assists', 'Tackle assists', 'Interceptions (defender)'],
+      defaultMarket: 'noTD', positions: ['QB', 'RB', 'WR', 'TE', 'FB', 'PK', 'DE', 'DT', 'LB', 'CB', 'S'], dstat: 'Rec yds to WRs', topSkip: 'Anytime TD',
+      topSub: 'Over/under lines', ledeKind: 'over/under player lines this week',
+      defSub: "Per-game numbers each defense allows this season, ranked. Rank 1 allows the most. Receiving splits go by the position of the player who caught the ball.",
+      method: "Projection = 60% season average + 40% last-4 average, scaled by how much the opponent allows in that stat versus the league (by position group for receiving), then by the game total and spread. The over chance blends the model's chance 50/50 with the market's no-vig chance. Anytime-TD edges run hot because the model overrates long shots, so treat those as a ranking, not a price. Odds via The Odds API; stats via ESPN. Lines are a snapshot from the time shown at the top and move after that.",
+    },
+    nba: {
+      name: 'NBA', teams: 30, recent: 'Last 5', kick: 'Tip-off', over: 'Over', when: 'on this slate',
+      markets: ['Points', 'Rebounds', 'Assists', 'Threes', 'Pts+Reb+Ast'],
+      defaultMarket: '', positions: ['G', 'F', 'C'], dstat: 'Pts to Gs', topSkip: null,
+      topSub: 'Points, rebounds, assists, threes and PRA lines', ledeKind: 'player lines on this slate',
+      defSub: "Per-game numbers each defense allows this season to guards (G), forwards (F) and centers (C), from every box score, ranked. Rank 1 allows the most. Positions are ESPN's listed position.",
+      method: "Projection = per-minute rates (50% season, 30% last 10, 20% last 5) × expected minutes (60% last 5 + 40% season), nudged by how many points the opponent allows, bumped when teammates are out, and trimmed in likely blowouts. Over chances come from the player's game-to-game spread and were checked against past games. The over chance shown blends the model 50/50 with the market's no-vig chance. Odds via The Odds API; stats via ESPN. Lines are a snapshot from the time shown at the top and move after that.",
+    },
+  };
+  const cache = {};
+  let S = SPORTS.nfl, sport = 'nfl', rows = [], defense = [], state;
+  const fresh = () => ({ game: '', market: S.defaultMarket, pos: '', side: '', match: '', edge: null, player: '',
+                         sort: 'best_edge_pct', dir: -1, dstat: S.dstat, limit: 200 });
   const TEXT_KEYS = new Set(['player', 'pos', 'matchup', 'kickoff', 'market', 'over_book', 'under_book', 'best_side', 'defense_stat', 'notes', 'defense_rank']);
   const gameOf = (r) => [r.team, r.opp].sort().join(' / ');
   const fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
   const signed = (v) => (v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + fmt1(Math.abs(v)));
+  const hardFrom = () => S.teams - 7;
   const kick = (iso) => {
     if (!iso) return '—';
     const d = new Date(iso);
@@ -20,7 +45,11 @@
     tr.append(c);
     return c;
   };
-  const rankCls = (rk) => (rk != null && rk <= 8 ? 'easy' : rk != null && rk >= 25 ? 'hard' : '');
+  const rankCls = (rk) => (rk != null && rk <= 8 ? 'easy' : rk != null && rk >= hardFrom() ? 'hard' : '');
+  const opts = (sel, list, value) => {
+    $(sel).replaceChildren(...list.map(([v, t]) => new Option(t, v)));
+    $(sel).value = value;
+  };
 
   function filtered() {
     const s = state, q = s.player.trim().toLowerCase();
@@ -29,7 +58,7 @@
       (s.market === '' || (s.market === 'noTD' ? r.market !== 'Anytime TD' : r.market === s.market)) &&
       (!s.pos || r.pos === s.pos) &&
       (!s.side || r.best_side === s.side) &&
-      (!s.match || (s.match === 'easy' ? r.defense_rank != null && r.defense_rank <= 8 : r.defense_rank != null && r.defense_rank >= 25)) &&
+      (!s.match || (s.match === 'easy' ? r.defense_rank != null && r.defense_rank <= 8 : r.defense_rank != null && r.defense_rank >= hardFrom())) &&
       (s.edge == null || r.best_edge_pct >= s.edge) &&
       (!q || r.player.toLowerCase().includes(q)));
     const k = s.sort;
@@ -71,7 +100,7 @@
       td(tr, r.line, 'num');
       td(tr, r.projection, 'num');
       td(tr, r.proj_vs_line == null ? null : signed(r.proj_vs_line), 'num opt ' + (r.proj_vs_line > 0 ? 'good' : r.proj_vs_line < 0 ? 'bad' : ''));
-      td(tr, r.last4_avg, 'num opt');
+      td(tr, r.recent_avg, 'num opt');
       td(tr, r.season_avg, 'num opt');
       td(tr, r.over_price, 'num');
       td(tr, r.over_book, 'muted opt');
@@ -120,7 +149,8 @@
   }
 
   function drawTop() {
-    const top = rows.filter((r) => r.market !== 'Anytime TD').sort((a, b) => b.best_edge_pct - a.best_edge_pct).slice(0, 6);
+    const lines = rows.filter((r) => r.market !== S.topSkip);
+    const top = [...lines].sort((a, b) => b.best_edge_pct - a.best_edge_pct).slice(0, 6);
     const frag = document.createDocumentFragment();
     for (const r of top) {
       const t = document.createElement('div'); t.className = 'tile';
@@ -135,19 +165,48 @@
       frag.append(t);
     }
     $('tiles').replaceChildren(frag);
-    const lines = rows.filter((r) => r.market !== 'Anytime TD');
     const n5 = lines.filter((r) => r.best_edge_pct >= 5).length;
     const lede = $('lede');
     lede.textContent = '';
     const b1 = document.createElement('b'); b1.textContent = n5;
     const b2 = document.createElement('b'); b2.textContent = lines.length;
-    lede.append(b1, ' of the ', b2, ' yardage and catch lines this week show a 5%+ edge for the projection. Filter by game, position or matchup below.');
+    lede.append(b1, ' of the ', b2, ` ${S.ledeKind} show a 5%+ edge for the projection. Filter by game, position or matchup below.`);
   }
 
-  function fillGames() {
-    const sel = $('f-game');
+  function setupSport(m) {
+    document.title = `${S.name} Props Board: lines, projections and defense matchups`;
+    $('title').textContent = `${S.name} Props Board`;
+    $('top-h').textContent = `Biggest edges ${S.when}`;
+    $('top-sub').textContent = S.topSub;
+    $('h-kick').textContent = S.kick;
+    $('h-recent').textContent = S.recent;
+    $('h-over').textContent = S.over;
+    $('def-sub').textContent = S.defSub;
+    $('method-text').textContent = S.method;
+    for (const el of document.querySelectorAll('.nteams')) el.textContent = S.teams;
+    for (const el of document.querySelectorAll('.hardrange')) el.textContent = `${hardFrom()}–${S.teams}`;
+    for (const a of document.querySelectorAll('.sports a')) {
+      if (a.dataset.sport === sport) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    }
+    const present = new Set(rows.map((r) => r.market));
+    const markets = [...S.markets.filter((x) => present.has(x)), ...[...present].filter((x) => !S.markets.includes(x)).sort()];
+    opts('f-market', [...(S.defaultMarket === 'noTD' ? [['noTD', 'All but anytime TD']] : []), ['', 'All markets'], ...markets.map((x) => [x, x])], state.market);
+    const seen = new Set(rows.map((r) => r.pos).filter(Boolean));
+    const posList = [...S.positions.filter((x) => seen.has(x)), ...[...seen].filter((x) => !S.positions.includes(x)).sort()];
+    opts('f-pos', [['', 'All'], ...posList.map((x) => [x, x])], '');
+    opts('f-side', [['', 'Any'], ['Over', 'Over'], ['Under', 'Under'], ...(rows.some((r) => r.best_side === 'Yes') ? [['Yes', 'Yes (TD)']] : [])], '');
+    opts('f-match', [['', 'Any'], ['easy', 'Easy (rank 1–8)'], ['hard', `Tough (rank ${hardFrom()}–${S.teams})`]], '');
     const games = [...new Set(rows.map(gameOf))].sort();
-    sel.replaceChildren(new Option('All games', ''), ...games.map((g) => new Option(g, g)));
+    opts('f-game', [['', 'All games'], ...games.map((g) => [g, g])], '');
+    $('f-edge').value = ''; $('f-player').value = '';
+    const stats = [...new Set(defense.map((r) => r.stat))];
+    if (!stats.includes(state.dstat)) state.dstat = stats[0];
+    opts('f-dstat', stats.map((x) => [x, x]), state.dstat);
+    const ths = document.querySelectorAll('#board-table th[data-k]');
+    ths.forEach((o) => (o.dataset.k === 'best_edge_pct' ? o.setAttribute('aria-sort', 'descending') : o.removeAttribute('aria-sort')));
+    const built = new Date(m.built_at);
+    $('stamp').textContent = `Updated ${built.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` +
+      (m.lines_saved ? ` · lines as of ${m.lines_saved}` : '');
   }
 
   function wire() {
@@ -175,20 +234,30 @@
       th.addEventListener('click', go);
       th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     }
+    window.addEventListener('hashchange', load);
   }
 
   async function load() {
+    // NBA is built but switched off: it shows only when the page has an NBA link in a .sports menu.
+    sport = location.hash.slice(1).toLowerCase() === 'nba' && document.querySelector('.sports [data-sport=nba]') ? 'nba' : 'nfl';
+    S = SPORTS[sport];
     try {
-      const get = (p) => fetch(p, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(p); return r.json(); });
-      const [b, d, m] = await Promise.all([get('data/board.json'), get('data/defense.json'), get('data/meta.json')]);
-      rows = b; defense = d;
-      const built = new Date(m.built_at);
-      $('stamp').textContent = `Updated ${built.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` +
-        (m.lines_saved ? ` · lines as of ${m.lines_saved}` : '');
-      fillGames(); wire(); drawTop(); drawBoard(); drawDefense();
+      if (!cache[sport]) {
+        const get = (p) => fetch(`data/${sport}/${p}`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(p); return r.json(); });
+        const [b, d, m] = await Promise.all([get('board.json'), get('defense.json'), get('meta.json')]);
+        for (const r of b) if (r.recent_avg == null && r.last4_avg != null) r.recent_avg = r.last4_avg;
+        cache[sport] = { b, d, m };
+      }
+      const c = cache[sport];
+      rows = c.b; defense = c.d; state = fresh();
+      setupSport(c.m);
+      drawTop(); drawBoard(); drawDefense();
     } catch (e) {
-      $('lede').textContent = "This week's data couldn't be loaded. Try refreshing in a minute.";
+      $('title').textContent = `${S.name} Props Board`;
+      $('lede').textContent = `The ${S.name} lines couldn't be loaded. Try refreshing in a minute.`;
+      $('tiles').replaceChildren(); $('board-body').replaceChildren(); $('def-body').replaceChildren(); $('count').textContent = '';
     }
   }
+  wire();
   load();
 })();
